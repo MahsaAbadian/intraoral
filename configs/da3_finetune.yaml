@@ -1,0 +1,72 @@
+# LoRA fine-tuning config for Depth Anything 3 on Teeth3DS renders.
+#
+# Prerequisites:
+#   1. Teeth3DS downloaded and validated:
+#        python tools/download_teeth3ds.py validate --root data/teeth3ds
+#   2. Synthetic dataset rendered:
+#        python tools/render_synthetic_dataset.py run \
+#            --teeth3ds-root data/teeth3ds \
+#            --output-root   data/synth_teeth3ds \
+#            --views-per-mesh 50
+#
+# Run training:
+#     python scripts/train_da3_finetune.py run --config configs/da3_finetune.yaml
+
+model:
+  # Match the multi-view DA3 checkpoint we use at inference.
+  checkpoint: depth-anything/DA3-LARGE-1.1
+  # device: auto picks cuda -> mps -> cpu. Real fine-tuning needs CUDA.
+  device: auto
+  image_size: 518
+
+data:
+  synth_root: data/synth_teeth3ds
+  # How many views of the same scan to feed per batch item. 2 is the minimum
+  # for the multi-view head; bump up if memory allows.
+  num_views: 2
+  batch_size: 4
+  num_workers: 2
+  # Renderer outputs depth in mesh units (Teeth3DS = millimeters). DA3 itself
+  # works in roughly metric scale; we divide by this before computing losses
+  # so GT lives in meters.
+  depth_scale_mm: 1000.0
+
+lora:
+  enabled: true
+  rank: 16
+  alpha: 32
+  dropout: 0.05
+  # PEFT matches any Linear layer whose name contains one of these substrings.
+  # DINOv2 ViT (DA3's encoder) uses fused `qkv` projections; DPT decoder uses
+  # `proj` for output heads.
+  target_modules:
+    - qkv
+    - q_proj
+    - k_proj
+    - v_proj
+    - proj
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  max_epochs: 5
+  warmup_steps: 200
+  grad_clip: 1.0
+  # AMP only kicks in on CUDA. On MPS / CPU this is silently ignored.
+  mixed_precision: true
+
+loss:
+  silog_weight: 1.0
+  silog_lambda: 0.85
+  gradient_weight: 0.5
+  # Pose supervision is wired but disabled by default - enabling it requires
+  # additional work to extract pred poses from the DA3 multi-view head; see
+  # the TODO in src/tooth3d/training/da3_finetune.py.
+  pose_rot_weight: 0.0
+  pose_t_weight: 0.0
+
+logging:
+  work_dir: outputs/da3_finetune
+  log_every: 20
+  val_every_steps: 500
+  save_every_epochs: 1

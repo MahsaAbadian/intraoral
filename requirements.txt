@@ -1,0 +1,20 @@
+numpy
+opencv-python
+open3d
+pillow
+pyyaml
+torch
+torchvision
+transformers
+tqdm
+typer
+
+# Synthetic-data fine-tuning (Teeth3DS -> DA3) stack.
+# These are only required when running the fine-tuning pipeline.
+trimesh
+pyrender
+PyOpenGL
+peft
+safetensors
+tensorboard
+requests

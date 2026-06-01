@@ -1,0 +1,23 @@
+model:
+  name: depth_anything_v2
+  # Try Base/Large for better quality (slower). Small is fastest.
+  checkpoint: depth-anything/Depth-Anything-V2-Small-hf
+  device: cpu
+
+pipeline:
+  # Path to a video file OR a folder of images (jpg/png/etc).
+  input_path: data/mouth.mp4
+  work_dir: outputs/depth_anything_v2_run
+  frame_stride: 5
+  max_frames: 220
+
+  reconstruction:
+    # Approximate camera FOV for simple intraoral cameras.
+    fov_deg: 70.0
+    # Scale relative depth to a close oral range (meters).
+    min_depth_m: 0.04
+    max_depth_m: 0.10
+    invert_depth: true
+    voxel_length: 0.0015
+    sdf_trunc: 0.004
+    depth_trunc_m: 0.20
