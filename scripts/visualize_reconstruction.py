@@ -45,6 +45,72 @@ def _load_points(path: Path) -> o3d.geometry.PointCloud:
     return pcd
 
 
+def _poisson_mesh(
+    pcd: o3d.geometry.PointCloud,
+    depth: int,
+    density_quantile: float,
+    sor_neighbors: int,
+    sor_std_ratio: float,
+    normal_k: int,
+    voxel_size: float,
+) -> o3d.geometry.TriangleMesh:
+    """Reconstruct a clean surface from a point cloud via screened Poisson.
+
+    Steps: optional statistical outlier removal → voxel downsample (uniform
+    density) → oriented normal estimation → Poisson reconstruction → trim the
+    lowest-density vertices (the inflated "balloon" regions Poisson invents
+    where the cloud is sparse).
+    """
+    if sor_neighbors > 0:
+        n0 = len(pcd.points)
+        pcd, _ = pcd.remove_statistical_outlier(
+            nb_neighbors=sor_neighbors, std_ratio=sor_std_ratio
+        )
+        typer.echo(f"Outlier removal: {n0:,} → {len(pcd.points):,} points")
+
+    # Voxel downsample → uniform density. This is the main cure for the noisy
+    # "Failed to close loop" iso-surface warnings and lumpy Poisson output.
+    # voxel_size < 0 → auto (bbox diagonal / 512); 0 → skip.
+    if voxel_size != 0:
+        if voxel_size < 0:
+            diag = np.linalg.norm(
+                pcd.get_max_bound() - pcd.get_min_bound()
+            )
+            voxel_size = float(diag) / 512.0
+        n0 = len(pcd.points)
+        pcd = pcd.voxel_down_sample(voxel_size=voxel_size)
+        typer.echo(
+            f"Voxel downsample (size={voxel_size:.5f}): "
+            f"{n0:,} → {len(pcd.points):,} points"
+        )
+
+    pcd.estimate_normals(
+        search_param=o3d.geometry.KDTreeSearchParamKNN(knn=normal_k)
+    )
+    pcd.orient_normals_consistent_tangent_plane(k=normal_k)
+
+    typer.echo(f"Running Poisson reconstruction (depth={depth}) …")
+    mesh, densities = o3d.geometry.TriangleMesh.create_from_point_cloud_poisson(
+        pcd, depth=depth
+    )
+
+    if density_quantile > 0:
+        densities = np.asarray(densities)
+        cutoff = np.quantile(densities, density_quantile)
+        keep = densities >= cutoff
+        n_before = len(mesh.vertices)
+        mesh.remove_vertices_by_mask(~keep)
+        typer.echo(
+            f"Density trim (q={density_quantile}): removed "
+            f"{n_before - len(mesh.vertices):,} low-density verts"
+        )
+
+    mesh.remove_unreferenced_vertices()
+    mesh.remove_degenerate_triangles()
+    mesh.compute_vertex_normals()
+    return mesh
+
+
 def _run_viewer(
     geometries: list[o3d.geometry.Geometry],
     title: str,
@@ -192,6 +258,66 @@ def show_command(
     ] = Path("outputs/screenshots"),
 ) -> None:
     _show(mode, mesh, points, point_size, bg, screenshots_dir)
+
+
+@app.command("mesh")
+def mesh_command(
+    points: Annotated[
+        Path,
+        typer.Option(help="Input point cloud (.ply) to reconstruct a surface from."),
+    ] = Path("outputs/mast3r_mouth/teeth_points.ply"),
+    out: Annotated[
+        Path,
+        typer.Option(help="Where to write the reconstructed surface mesh (.ply)."),
+    ] = Path("outputs/mast3r_mouth/teeth_mesh_poisson.ply"),
+    depth: Annotated[
+        int,
+        typer.Option(help="Poisson octree depth. Higher = more detail + more noise (8-10)."),
+    ] = 9,
+    density_quantile: Annotated[
+        float,
+        typer.Option(help="Trim this lowest fraction of vertices by density (0-0.2). Removes balloon artifacts."),
+    ] = 0.05,
+    sor_neighbors: Annotated[
+        int,
+        typer.Option(help="Statistical outlier removal neighbours (0 = skip)."),
+    ] = 20,
+    sor_std_ratio: Annotated[
+        float,
+        typer.Option(help="Statistical outlier removal std ratio (lower = more aggressive)."),
+    ] = 2.0,
+    normal_k: Annotated[
+        int,
+        typer.Option(help="Neighbours used for normal estimation/orientation."),
+    ] = 30,
+    voxel_size: Annotated[
+        float,
+        typer.Option(help="Voxel downsample size for uniform density. <0 = auto, 0 = off."),
+    ] = -1.0,
+    show: Annotated[
+        bool,
+        typer.Option(help="Open the viewer on the result after saving."),
+    ] = True,
+) -> None:
+    """Rebuild a clean surface from a (cleaned) point cloud via Poisson reconstruction."""
+    pcd = _load_points(points)
+    mesh = _poisson_mesh(
+        pcd, depth, density_quantile, sor_neighbors, sor_std_ratio, normal_k,
+        voxel_size,
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    o3d.io.write_triangle_mesh(str(out), mesh)
+    typer.echo(
+        f"Saved mesh ({len(mesh.vertices):,} verts, {len(mesh.triangles):,} tris) → {out}"
+    )
+    if show:
+        _run_viewer(
+            geometries=[mesh],
+            title="Tooth3D Poisson Surface",
+            point_size=2.0,
+            bg_rgb=_parse_bg("0,0,0"),
+            screenshots_dir=Path("outputs/screenshots"),
+        )
 
 
 if __name__ == "__main__":

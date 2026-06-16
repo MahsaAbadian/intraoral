@@ -1,0 +1,34 @@
+model:
+  name: depth_anything_v3
+  # Monocular METRIC depth. Unlike DA3-LARGE-1.1, this model does NOT predict
+  # poses/intrinsics jointly, so the EXIF focal genuinely drives the result:
+  #   metric_depth_m = focal_px * net_output / metric_depth_divisor
+  # and the same EXIF K is used for unprojection.
+  checkpoint: depth-anything/DA3METRIC-LARGE
+  device: auto
+  # Phone EXIF (same lens for photo + video): 23 mm (35mm-equiv).
+  # focal_px = 23/36 * max(W, H_processed) ; cx, cy = center.
+  focal_length_35mm: 23
+  metric_depth_divisor: 300.0
+
+pipeline:
+  input_path: data/mug.mp4
+  work_dir: outputs/depth_anything_v3_mug_metric_run
+  frame_stride: 3
+  max_frames: 220
+
+  reconstruction:
+    # fov_deg unused here (EXIF K is supplied), kept for schema compatibility.
+    fov_deg: 60.0
+    # Depth is already metric meters; do NOT invert and do NOT rescale.
+    # Set these on the CLI for the single-frame runner:
+    #   --no-invert-depth --depth-scale 1.0
+    invert_depth: false
+    # Keep only the mug; raise --max-depth-m if it clips, lower to drop the table.
+    min_depth_m: 0.05
+    max_depth_m: 0.60
+    fusion_method: unproject
+    mesh_method: poisson
+    voxel_length: 0.0015
+    sdf_trunc: 0.006
+    depth_trunc_m: 0.80

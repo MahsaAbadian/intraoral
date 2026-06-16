@@ -1,0 +1,26 @@
+model:
+  name: vggt_omega
+  checkpoint: checkpoints/vggt_omega_1b_512.pt
+  device: auto
+  image_resolution: 512
+  enable_alignment: false
+  load_mode: max_size
+
+pipeline:
+  input_path: data/teeth_closeup.mp4
+  work_dir: outputs/vggt_omega_teeth_closeup_run
+  # 679 frames @ 20 fps → ~226 with stride 3, capped by max_frames.
+  frame_stride: 3
+  max_frames: 220
+
+  reconstruction:
+    fov_deg: 70.0
+    min_depth_m: 0.04
+    max_depth_m: 0.10
+    invert_depth: false
+    fusion_method: unproject
+    conf_quantile: 0.5
+    mesh_method: poisson
+    voxel_length: 0.0008
+    sdf_trunc: 0.003
+    depth_trunc_m: 0.20

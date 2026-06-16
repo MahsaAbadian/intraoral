@@ -18,3 +18,12 @@ peft
 safetensors
 tensorboard
 requests
+
+# 3DGS optimization (per-patient Gaussian Splatting). CUDA-only.
+# `gsplat` builds CUDA extensions at install time; no Mac wheels exist.
+# On the cluster these are installed into the shared .venv by
+# `bash scripts/setup_cluster.sh gsplat` — see CLUSTER_START.md.
+plyfile
+# gsplat       # cluster only — installed via setup_cluster.sh gsplat
+# viser        # cluster only — installed via setup_cluster.sh gsplat
+# lpips        # optional, perceptual metric in held-out eval

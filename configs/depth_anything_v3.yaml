@@ -15,10 +15,13 @@ model:
 
 pipeline:
   # Path to a video file OR a folder of images (jpg/png/etc).
-  # Examples:
+  # Default: quality-gated frames from data/mouth.mp4 — regenerate with:
+  #   python scripts/select_frames.py run --input data/mouth.mp4 \
+  #     --output data/mouth_frames_selected --window 5
+  # Other examples:
   #   input_path: data/mouth.mp4
   #   input_path: data/mouth_images/
-  input_path: data/mouth_images/
+  input_path: data/mouth_frames_selected/
   work_dir: outputs/depth_anything_v3_run
   # For an image folder, set frame_stride=1 to use every image.
   # For video, increase frame_stride to subsample (e.g. 5).

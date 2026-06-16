@@ -1,0 +1,30 @@
+# MASt3R on highlight-free mouth frames (UnReflectAnything output).
+# See UNREFLECT_WORKFLOW.md and scripts/run_unreflectanything.py.
+image_dir: data/mouth_images_diffuse
+output_dir: outputs/mast3r_mouth_diffuse
+
+model_name: naver/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric
+device: auto
+image_size: 512
+scene_graph: complete
+
+lr1: 0.07
+niter1: 300
+lr2: 0.01
+niter2: 300
+opt_depth: true
+shared_intrinsics: false
+matching_conf_thr: 0.0
+min_conf_thr: 0.7
+min_conf_thr_mesh: 1.0
+max_edge_length_m: 0.03
+clean_depth: false
+subsample: 2
+export_mesh: true
+
+# Spatial outlier removal — strips floating "porcupine" streaks (see mast3r_mouth.yaml)
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 2.0
+ror_radius_m: 0.0
+ror_min_neighbors: 8

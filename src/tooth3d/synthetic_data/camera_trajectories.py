@@ -151,6 +151,76 @@ def generate_intraoral_views(
     return views
 
 
+def generate_intraoral_trajectory(
+    vertices: np.ndarray,
+    num_views: int,
+    image_size: tuple[int, int] = (518, 518),
+    distance_mm: float = 40.0,
+    yaw_range_deg: tuple[float, float] = (-80.0, 80.0),
+    pitch_amplitude_deg: float = 10.0,
+    pitch_cycles: float = 1.5,
+    fov_deg: float = 70.0,
+    jitter_seed: int | None = 0,
+    distance_jitter_mm: float = 2.0,
+    target_jitter_mm: float = 1.0,
+) -> list[CameraView]:
+    """
+    A *smooth* yaw sweep that mimics a phone-style intraoral video.
+
+    Unlike :func:`generate_intraoral_views`, which samples camera poses
+    independently (great for training a multi-view depth model, but
+    unrealistic for a 3DGS input video), this trajectory:
+
+      * sweeps yaw linearly from ``yaw_range_deg[0]`` to ``yaw_range_deg[1]``,
+      * adds a slow sinusoidal pitch wobble (``pitch_cycles`` over the sweep),
+      * keeps a near-constant distance to the arch centroid,
+      * applies tiny per-frame jitter to mimic a hand-held camera.
+
+    All other conventions (OpenCV camera, mesh-unit world) match
+    :func:`generate_intraoral_views`, so the GT (K, E) pairs returned
+    here drop straight into ``IntraoralRenderer`` and ``SplatScene``.
+    """
+    rng = np.random.default_rng(jitter_seed)
+    height, width = image_size
+
+    centroid = vertices.mean(axis=0).astype(np.float64)
+    extent = (vertices.max(axis=0) - vertices.min(axis=0)).astype(np.float64)
+    arch_radius = float(np.linalg.norm(extent[[0, 2]]) * 0.5) or 1.0
+
+    if num_views < 2:
+        yaws = np.array([0.5 * sum(yaw_range_deg)], dtype=np.float64)
+    else:
+        yaws = np.linspace(yaw_range_deg[0], yaw_range_deg[1], num_views)
+    phase = np.linspace(0.0, pitch_cycles * 2.0 * np.pi, num_views)
+    pitches = pitch_amplitude_deg * np.sin(phase)
+
+    K = _intrinsics_for_fov(fov_deg, height, width)
+
+    views: list[CameraView] = []
+    for i in range(num_views):
+        yaw = float(yaws[i])
+        pitch = float(pitches[i])
+        distance = distance_mm + float(rng.uniform(-distance_jitter_mm, distance_jitter_mm))
+
+        yaw_rad = np.deg2rad(yaw)
+        pitch_rad = np.deg2rad(pitch)
+        offset = np.array(
+            [
+                (arch_radius + distance) * np.sin(yaw_rad) * np.cos(pitch_rad),
+                -(arch_radius + distance) * np.sin(pitch_rad),
+                (arch_radius + distance) * np.cos(yaw_rad) * np.cos(pitch_rad),
+            ],
+            dtype=np.float64,
+        )
+        eye = centroid + offset
+        target = centroid + rng.uniform(-target_jitter_mm, target_jitter_mm, size=3)
+        up = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+        extrinsic = _look_at_extrinsic(eye, target, up)
+        views.append(CameraView(K=K.copy(), extrinsic=extrinsic, image_size=image_size))
+
+    return views
+
+
 def group_overlapping_pairs(
     views: list[CameraView],
     max_yaw_gap_deg: float = 25.0,

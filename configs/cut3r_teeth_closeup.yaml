@@ -1,0 +1,30 @@
+input_path: data/teeth_closeup.mp4
+output_dir: outputs/cut3r_teeth_closeup
+
+model_path: third_party/cut3r/src/cut3r_512_dpt_4_64.pth
+device: auto
+image_size: 512
+
+# 679 frames @ 20 fps → ~226 with stride 3, capped below.
+frame_stride: 3
+max_frames: 220
+
+# Parallel path is faster; flip online: true if CUDA OOM on a smaller GPU.
+online: false
+
+use_pose: true
+min_conf_thr: 1.5
+save_per_view: true
+
+global_alignment: false
+ga_niter: 300
+ga_lr: 0.01
+ga_schedule: linear
+ga_pair_interval: 2
+ga_max_frames: 30
+
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 1.5
+ror_radius_m: 0.0
+ror_min_neighbors: 8

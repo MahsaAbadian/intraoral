@@ -1,0 +1,27 @@
+model:
+  name: vggt_omega
+  checkpoint: checkpoints/vggt_omega_1b_512.pt
+  device: auto
+  image_resolution: 512
+  enable_alignment: false
+  # max_size uses less memory than balanced — recommended on Mac / <=24 GB.
+  load_mode: max_size
+
+pipeline:
+  # Highlight-free frames from UnReflectAnything (see scripts/run_unreflectanything.py).
+  input_path: data/mouth_images_diffuse/
+  work_dir: outputs/vggt_omega_mouth_diffuse_run
+  frame_stride: 1
+  max_frames: 220
+
+  reconstruction:
+    fov_deg: 70.0
+    min_depth_m: 0.04
+    max_depth_m: 0.10
+    invert_depth: false
+    fusion_method: unproject
+    conf_quantile: 0.5
+    mesh_method: poisson
+    voxel_length: 0.0008
+    sdf_trunc: 0.003
+    depth_trunc_m: 0.20

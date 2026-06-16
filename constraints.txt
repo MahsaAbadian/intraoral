@@ -1,0 +1,13 @@
+# Shared pins for the single cluster venv (.venv).
+# Pass to every pip install: pip install ... -c constraints.txt
+#
+# Why: third-party requirements files (mast3r, cut3r, endo3r, ...) list
+# unpinned torch/numpy/transformers. Without constraints, any of them can
+# silently replace the cu121 torch wheel with a CUDA build the cluster
+# driver can't run, or bump transformers past what torch 2.5.x supports.
+torch==2.5.1
+torchvision==0.20.1
+# transformers >=4.51 uses torch.float8_e8m0fnu (needs torch >=2.6)
+transformers==4.49.0
+# VGGT-Omega requires numpy<2
+numpy<2

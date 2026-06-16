@@ -1,0 +1,30 @@
+model:
+  name: vggt_omega
+  checkpoint: checkpoints/vggt_omega_1b_512.pt
+  device: auto
+  image_resolution: 512
+  enable_alignment: false
+  # `max_size` uses fewer tokens than `balanced` — better for large batches.
+  load_mode: max_size
+
+pipeline:
+  input_path: data/mug.mp4
+  work_dir: outputs/vggt_omega_mug_run
+  # Sample every 3rd frame from the video.
+  frame_stride: 3
+  max_frames: 220
+
+  reconstruction:
+    fov_deg: 60.0
+    min_depth_m: 0.10
+    max_depth_m: 1.20
+    invert_depth: false
+    # Unproject is robust to small pose error and recommended for VGGT-Omega.
+    fusion_method: unproject
+    # Drop bottom 50 % of confidence pixels per frame.
+    conf_quantile: 0.5
+    mesh_method: poisson
+    # TSDF fallback params (used only when fusion_method=tsdf).
+    voxel_length: 0.003
+    sdf_trunc: 0.012
+    depth_trunc_m: 1.50

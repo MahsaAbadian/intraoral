@@ -1,0 +1,36 @@
+# MASt3R-SLAM on the intraoral video.
+#
+# This single file serves two consumers:
+#   1. scripts/run_mast3r_slam.py reads the `input_path` / `output_dir` / `calib`
+#      keys (ignored by MASt3R-SLAM itself).
+#   2. MASt3R-SLAM's main.py receives this file via --config; `inherit` pulls in
+#      its config/base.yaml (resolved relative to third_party/mast3r-slam) and
+#      the keys below override it.
+
+# ── wrapper keys (ours) ───────────────────────────────────────────────────────
+input_path: data/mouth.mp4
+output_dir: outputs/mast3r_slam_mouth
+# Optional camera calibration in MASt3R-SLAM's intrinsics format
+# (see configs/mast3r_slam_intrinsics.yaml). Empty = run uncalibrated
+# (generic central camera model). With known scope intrinsics, calibrated mode
+# switches to pixel-reprojection residuals = higher accuracy.
+calib: ""
+
+# ── MASt3R-SLAM keys (theirs) ─────────────────────────────────────────────────
+inherit: config/base.yaml
+
+# Batch job, not live SLAM: single-threaded mode waits for the backend
+# (loop closure / global opt) after every keyframe — reproducible and no
+# dropped keyframes, same as their eval scripts.
+single_thread: True
+
+dataset:
+  # mouth.mp4 is short (243 frames) and low-parallax — use every frame so the
+  # tracker has maximum inter-frame overlap.
+  subsample: 1
+
+tracking:
+  # Fraction of matched pixels below which tracking falls back to relocalization.
+  # Intraoral frames are low-texture; if the run keeps printing
+  # "Failed to relocalize", lower this (e.g. 0.2).
+  match_frac_thresh: 0.333

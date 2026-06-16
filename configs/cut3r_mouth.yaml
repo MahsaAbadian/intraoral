@@ -1,0 +1,70 @@
+# Input: a video file OR a folder of images (auto-detected by extension).
+# Default is the quality-gated frame selection (sharpest, least-specular frame
+# per 5-frame window of data/mouth.mp4) — regenerate with:
+#   python scripts/select_frames.py run --input data/mouth.mp4 \
+#     --output data/mouth_frames_selected --window 5
+# Point back at data/mouth.mp4 to A/B against raw fixed-stride sampling.
+input_path: data/mouth_frames_selected
+output_dir: outputs/cut3r_mouth
+
+# Final 512+DPT checkpoint (best quality). Downloaded by `setup_cluster.sh cut3r` into
+# third_party/cut3r/src/. Use cut3r_224_linear_4.pth + image_size 224 for the lighter model.
+model_path: third_party/cut3r/src/cut3r_512_dpt_4_64.pth
+
+# auto -> cuda on the cluster, cpu otherwise. CUT3R is CUDA-first; MPS is unsupported.
+device: auto
+
+# Must match the checkpoint: 512 for the DPT model, 224 for the linear model.
+image_size: 512
+
+# ── Frame sampling (only used when input_path is a video) ────────────────────
+# Ignored for the default folder input above — frame selection already happened
+# in select_frames.py (window=5 ≈ stride 5, minus quality-dropped windows).
+# These only apply if you point input_path back at data/mouth.mp4: small stride
+# = more overlap, which CUT3R's recurrent state needs on this low-parallax clip.
+frame_stride: 2      # keep every Nth video frame; small = more overlap (good for low parallax)
+max_frames: 0        # no cap — use all sampled frames for maximum overlap
+
+# Online recurrent inference (one frame at a time, constant memory). The parallel
+# path holds all ~121 frames on the GPU at once; that fits an A100 fine. Flip to
+# true if you drop frame_stride to 1 (243 frames) or hit CUDA OOM on a smaller GPU.
+online: false
+
+# ── Geometry export ──────────────────────────────────────────────────────────
+# Place each frame's per-pixel pointmap into the world frame using CUT3R's
+# predicted camera pose before fusing. Disable to dump points in each frame's
+# own coordinate system (debugging only).
+use_pose: true
+
+# CUT3R confidence ranges from 1 to +inf (demo viewer default vis_threshold=1.5).
+# Low parallax makes the model less certain, so confidences run lower — keep this
+# moderate so you don't filter away most of the cloud. Lower to ~1.2 if too sparse,
+# raise toward 3-5 only if it's noisy.
+min_conf_thr: 1.5
+
+# Also write per-view depth/conf/color/camera npz (CUT3R demo layout) under
+# <output_dir>/per_view/. Required input for TSDF fusion (scripts/fuse_tsdf.py),
+# which removes the quilted multi-shell artifact of naive pointmap fusion.
+save_per_view: true
+
+# ── Global alignment (demo_ga mode) ──────────────────────────────────────────
+# Jointly refine per-frame depth + poses + intrinsics (DUSt3R-style optimizer)
+# so the per-frame pointmaps agree BEFORE fusion — fixes the layered "quilted"
+# texture at the source. Cost grows quadratically with frame count (pairwise
+# inference passes), so frames are evenly subsampled to ga_max_frames first.
+global_alignment: false   # or pass --ga on the CLI
+ga_niter: 300             # optimizer iterations
+ga_lr: 0.01               # optimizer learning rate
+ga_schedule: linear       # lr schedule: linear | cosine
+ga_pair_interval: 2       # stride inside the forward/backward pairing sequences
+ga_max_frames: 30         # cap frames fed to GA (30 ≈ 450 pairwise edges)
+
+# ── Spatial outlier removal (same approach as the MASt3R pipeline) ───────────
+# Low parallax tends to smear extra floaters along view rays, so this runs a
+# touch more aggressive than the MASt3R default (std_ratio 1.5 vs 2.0).
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 1.5
+# Radius outlier removal (optional, after SOR). CUT3R metric units are metres.
+ror_radius_m: 0.0
+ror_min_neighbors: 8

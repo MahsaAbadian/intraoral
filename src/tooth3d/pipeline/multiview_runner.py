@@ -39,11 +39,15 @@ def run_multiview_pipeline(
     depth_trunc_m: float | None = None,
     voxel_length: float | None = None,
     sdf_trunc: float | None = None,
-    invert_depth: bool = False,
+    invert_depth: bool | None = None,
     log=print,
 ) -> tuple[Path, Path]:
     """
     Run the full multi-view depth + TSDF fusion pipeline.
+
+    ``invert_depth=None`` (default) reads the value from the YAML
+    ``reconstruction.invert_depth`` field.  Pass ``True``/``False`` explicitly
+    to override from the CLI without touching the config.
 
     Returns the (mesh_path, point_cloud_path) of the reconstructed scene.
     """
@@ -129,6 +133,10 @@ def run_multiview_pipeline(
 
     rec = cfg.pipeline.reconstruction
     fusion_method = (rec.fusion_method or "tsdf").lower()
+    # CLI flag takes precedence; fall back to YAML value.
+    if invert_depth is None:
+        invert_depth = rec.invert_depth
+    log(f"   invert_depth = {invert_depth} (from {'CLI' if invert_depth != rec.invert_depth else 'YAML'})")
 
     rgbs_used = [np.asarray(img).astype(np.uint8) for img in prediction.processed_images]
     if len(rgbs_used) != depths_m.shape[0]:

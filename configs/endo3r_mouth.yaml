@@ -1,0 +1,47 @@
+# Endo3R zero-shot on the intraoral video — see ENDO3R_WORKFLOW.md.
+#
+# Endo3R was trained on endoscopic footage (SCARED / StereoMIS / C3VD /
+# EndoMapper / Cholec80 …): wet specular tissue, coaxial lighting, close-up
+# monocular video. Much smaller domain gap to the mouth clip than CUT3R's
+# natural-scene training set — this config is the zero-shot A/B against
+# outputs/cut3r_mouth.
+#
+# Input: a video file OR a folder of images (auto-detected).
+# NOTE: raw video by default, NOT data/mouth_frames_selected — the CUT3R A/B
+# showed that on this low-parallax clip, dense temporal overlap matters more
+# than per-frame quality. Endo3R's recurrent dual memory has the same
+# preference, so feed it densely sampled frames (stride 2 ≈ the cut3r_mouth
+# baseline) and let its own uncertainty filtering down-weight bad frames.
+input_path: data/mouth.mp4
+output_dir: outputs/endo3r_mouth
+
+# Downloaded by `setup_cluster.sh endo3r` (alongside the DUSt3R base checkpoint).
+ckpt_path: third_party/endo3r/checkpoints/endo3r.pth
+
+# Their demo is CUDA-first; cpu is untested upstream.
+device: cuda:0
+
+# Inference resolution: 224 (224x224), 320 (320x256) or 512 (512x384).
+# 512 matches the CUT3R run; drop to 320 if you hit CUDA OOM.
+resolution: 512
+
+# ── Frame sampling ────────────────────────────────────────────────────────────
+# Video input is decoded once to <output_dir>/frames/ with frame_stride /
+# max_frames, then demo.py applies kf_every on top. Keep kf_every=1 and control
+# density with frame_stride (decoding already strided = smaller frames dir).
+frame_stride: 2      # ~121 frames from the 243-frame clip, same as cut3r_mouth
+max_frames: 0        # no cap
+kf_every: 1          # demo.py keyframe interval on the decoded frames
+
+# Offline mode runs exhaustive pairwise inference + global alignment instead of
+# the online dual-memory path. O(N²) — only for small frame sets (≤ ~30).
+offline: false
+
+# ── Post-processing (same knobs as the CUT3R pipeline) ───────────────────────
+# DUSt3R-family confidence starts at 1.0. Start moderate; lower to ~1.2 if the
+# cloud is too sparse, raise toward 3-5 if it's noisy.
+min_conf_thr: 1.5
+
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 1.5

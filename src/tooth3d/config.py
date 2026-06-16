@@ -24,6 +24,16 @@ class ModelConfig:
     # fine-tuning pipeline (scripts/train_da3_finetune.py). When set, the
     # adapter is applied on top of the base checkpoint at load time.
     lora_adapter_path: str | None = None
+    # Phone / EXIF focal length for metric depth and fusion intrinsics.
+    # Use one of: focal_length_px, focal_length_35mm, or (focal_length_mm +
+    # sensor_width_mm). Values apply per input frame resolution (e.g. 1280 for
+    # 720×1280 portrait video). See tooth3d.camera.intrinsics.
+    focal_length_px: float | None = None
+    focal_length_35mm: float | None = None
+    focal_length_mm: float | None = None
+    sensor_width_mm: float | None = None
+    # DA3METRIC-LARGE: metric_depth = focal_px * net_output / metric_depth_divisor
+    metric_depth_divisor: float = 300.0
 
 
 @dataclass

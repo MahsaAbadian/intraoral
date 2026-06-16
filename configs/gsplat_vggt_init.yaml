@@ -1,0 +1,53 @@
+# Stage 2-3: VGGT-Omega-initialized 3DGS.
+#
+# Stage 2: input.mode=synthetic_render_dir, optional pose_source=gt to
+#          A/B "init alone" vs "init + VGGT poses".
+# Stage 3: input.mode=video, input.path=data/mouth.mp4 (real intraoral
+#          video; no GT poses, so pose_source must be `vggt`).
+#
+# VGGT-Omega supplies both camera poses (per view) and a colored point
+# cloud (per-pixel unprojection) that seeds the Gaussian cloud.
+input:
+  mode: video                    # `video` | `synthetic_render_dir` | `image_folder`
+  path: data/mouth.mp4
+  patient_id: ""
+  jaw: ""
+  pose_source: vggt              # `vggt` for real video; `gt` only valid w/ synthetic_render_dir
+  frame_stride: 5
+  max_frames: 220
+  max_views: 24                  # cap views fed to VGGT in one batch
+  holdout_fraction: 0.1
+  holdout_seed: 0
+
+vggt:
+  checkpoint: checkpoints/vggt_omega_1b_512.pt
+  device: auto
+  image_resolution: 512
+  enable_alignment: false
+  load_mode: balanced            # `balanced` | `max_size`
+  max_views: 24
+
+init:
+  strategy: vggt_unproject
+  conf_quantile: 0.5             # keep top 50% by depth-conf per frame
+  voxel_downsample_size: 0.0     # 0 = auto, otherwise in model units (meters for VGGT-Omega)
+  max_points: 200000
+  init_scale_k: 1.0
+  init_opacity: 0.1
+
+trainer:
+  iters: 7000
+  sh_degree: 0
+  sh_degree_interval: 1000
+  ssim_lambda: 0.2
+  densify_from_iter: 500
+  densify_until_iter: 5000
+  densify_every: 100
+  reset_opacity_every: 3000
+  densify_grad_threshold: 0.0002
+  eval_every: 1000
+  batch_size: 1
+  random_seed: 0
+
+output:
+  work_dir: outputs/gsplat_run/stage2_vggt_init

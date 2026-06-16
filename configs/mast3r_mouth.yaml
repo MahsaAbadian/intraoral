@@ -1,0 +1,73 @@
+# Quality-gated frame selection from data/mouth.mp4 (sharpest, least-specular
+# frame per 5-frame window) — regenerate with:
+#   python scripts/select_frames.py run --input data/mouth.mp4 \
+#     --output data/mouth_frames_selected --window 5
+image_dir: data/mouth_frames_selected
+output_dir: outputs/mast3r_mouth
+
+model_name: naver/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric
+
+# auto selects mps on Apple Silicon, cuda on cluster, falls back to cpu
+device: auto
+
+image_size: 512
+
+# Scene graph: complete (all pairs), swin (sliding window), logwin, oneref.
+# The selected folder has ~48 temporally ordered frames; complete would build
+# ~2,300 symmetrized pairs (O(N²) memory/time, the VGGT problem). swin pairs
+# each frame with its temporal neighbours — linear cost, right fit for video
+# frames. Revert to complete if you drop back to a small unordered set (≤ ~15).
+scene_graph: swin
+
+# Coarse global alignment (3D matching)
+lr1: 0.07
+niter1: 300
+
+# Fine refinement (2D reprojection + depth)
+lr2: 0.01
+niter2: 300
+
+# Whether to also optimize depthmaps in refinement pass
+opt_depth: true
+
+# Shared intrinsics across all views (set true if same camera throughout)
+shared_intrinsics: false
+
+# Minimum matching confidence; 0 = use all matches
+matching_conf_thr: 0.0
+
+# Confidence threshold for point cloud filtering (lower = more points, more noise)
+# 1.5 is the MASt3R demo default for outdoor scenes; intraoral data needs ~0.5-0.8.
+# Bumped to 0.7: 0.5 let too many low-conf floaters through on specular teeth.
+min_conf_thr: 0.7
+
+# Mesh uses a higher threshold — low-conf pixels create long spiky triangles
+min_conf_thr_mesh: 1.0
+
+# Drop mesh faces with any edge longer than this (metres); kills depth-jump spikes
+max_edge_length_m: 0.03
+
+# Occlusion-based depth cleanup; often too aggressive on low-texture intraoral views
+clean_depth: false
+
+# Dense point anchor spacing (MASt3R default 8 → blocky grid; 2 is much smoother)
+subsample: 2
+
+# Export triangulated mesh (use teeth_mesh.ply in viewer, not teeth_points.ply)
+export_mesh: true
+
+# ── Spatial outlier removal ──────────────────────────────────────────────────
+# Removes the floating "porcupine" streaks MASt3R smears along view rays.
+# The confidence threshold alone cannot catch these; this is the main fix for
+# noisy / spiky point clouds.
+outlier_removal: true
+# Statistical outlier removal (always applied when outlier_removal: true).
+# A point is dropped if its mean distance to its k nearest neighbours exceeds
+# global_mean + std_ratio * global_std. Lower std_ratio = more aggressive.
+sor_nb_neighbors: 20
+sor_std_ratio: 2.0
+# Radius outlier removal (optional, applied after SOR). Drops points with fewer
+# than ror_min_neighbors points within ror_radius_m metres. Set radius > 0 to
+# enable; tune to your scene scale (MASt3R metric units are metres).
+ror_radius_m: 0.0
+ror_min_neighbors: 8

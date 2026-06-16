@@ -1,0 +1,9 @@
+# UnReflectAnything highlight removal (CVPR 2026).
+# Install in a SEPARATE venv — pins conflict with VGGT-Omega (numpy<2):
+#
+#   bash scripts/setup_unreflectanything.sh
+#   source .venv-unreflect/bin/activate
+#   python scripts/run_unreflectanything.py run
+#
+# Full workflow: UNREFLECT_WORKFLOW.md
+unreflectanything

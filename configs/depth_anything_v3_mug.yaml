@@ -1,0 +1,31 @@
+model:
+  name: depth_anything_v3
+  # Multi-view model that returns poses — required for multiview fusion.
+  checkpoint: depth-anything/DA3-LARGE-1.1
+  device: auto
+  # NOTE: DA3-LARGE-1.1 predicts its OWN intrinsics jointly with depth + poses,
+  # and ignores any intrinsics we pass in (api.py drops them when no extrinsics
+  # are provided). So focal_length_* below is a NO-OP for this checkpoint.
+  # EXIF focal only matters for monocular depth-anything/DA3METRIC-LARGE, where
+  # metric depth = focal_px * net_output / 300.
+  # focal_length_35mm: 23
+
+pipeline:
+  input_path: data/mug.mp4
+  work_dir: outputs/depth_anything_v3_mug_run
+  # Sample every 3rd frame from the video.
+  frame_stride: 3
+  max_frames: 220
+
+  reconstruction:
+    fov_deg: 60.0
+    min_depth_m: 0.10
+    max_depth_m: 1.20
+    # DA3-LARGE-1.1 `Prediction.depth` is DEPTH (near = small), not disparity.
+    # Do NOT invert. (Multiview runner currently reads invert from the CLI flag,
+    # so also pass --no-invert-depth until that wiring is fixed.)
+    invert_depth: false
+    fusion_method: tsdf
+    voxel_length: 0.003
+    sdf_trunc: 0.012
+    depth_trunc_m: 1.50

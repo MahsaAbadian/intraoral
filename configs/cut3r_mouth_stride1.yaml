@@ -1,0 +1,33 @@
+# Maximum-overlap variant for the low-parallax mouth.mp4 clip.
+# Uses EVERY frame (stride 1 → all 243 frames) via CUT3R's recurrent streaming
+# path (constant memory). This is the most overlap CUT3R can get on this clip;
+# A/B it against configs/cut3r_mouth.yaml (stride 2, parallel) to see whether the
+# extra frames buy you anything on weakly-constrained depth.
+input_path: data/mouth.mp4
+output_dir: outputs/cut3r_mouth_stride1
+
+model_path: third_party/cut3r/src/cut3r_512_dpt_4_64.pth
+
+device: auto
+image_size: 512
+
+# Every frame → smoothest possible incremental motion for the recurrent state.
+frame_stride: 1
+max_frames: 0
+
+# Online recurrent inference (one frame at a time) keeps memory constant, so all
+# 243 frames fit regardless of GPU size. Slower than the parallel path.
+online: true
+
+use_pose: true
+
+# Low parallax → lower confidences; keep moderate, drop to ~1.2 if too sparse.
+min_conf_thr: 1.5
+
+save_per_view: false
+
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 1.5
+ror_radius_m: 0.0
+ror_min_neighbors: 8

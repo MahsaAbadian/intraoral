@@ -1,0 +1,57 @@
+# Real mouth video -> per-patient 3D Gaussian Splat scene.
+#
+# Uses the quality-gated frame selection from data/mouth.mp4 (sharpest,
+# least-specular frame per 5-frame window; ~48 frames), then VGGT-Omega for
+# poses + init (subsampled to max_views, so VGGT memory is unchanged), then
+# gsplat on CUDA. Regenerate the input folder with:
+#   python scripts/select_frames.py run --input data/mouth.mp4 \
+#     --output data/mouth_frames_selected --window 5
+#
+# Run (CUDA):
+#   python scripts/run_pipeline_gsplat.py run --config configs/gsplat_mouth.yaml
+#
+# Mac sanity check (VGGT init only):
+#   python scripts/run_pipeline_gsplat.py preview-init --config configs/gsplat_mouth.yaml
+
+input:
+  mode: image_folder
+  path: data/mouth_frames_selected
+  pose_source: vggt
+  frame_stride: 1          # selection already happened in select_frames.py
+  max_frames: 220          # effectively uncapped for ~48 selected frames (0 = none here!)
+  max_views: 20            # cap views for 3DGS training
+  holdout_fraction: 0.0    # 20 views is too few to hold any out
+  holdout_seed: 0
+
+vggt:
+  checkpoint: checkpoints/vggt_omega_1b_512.pt
+  device: auto
+  image_resolution: 512
+  enable_alignment: false
+  load_mode: max_size      # lower memory on Mac / <=24 GB GPUs
+  max_views: 20
+
+init:
+  strategy: vggt_unproject
+  conf_quantile: 0.5
+  voxel_downsample_size: 0.0
+  max_points: 200000
+  init_scale_k: 1.0
+  init_opacity: 0.1
+
+trainer:
+  iters: 7000
+  sh_degree: 0
+  sh_degree_interval: 1000
+  ssim_lambda: 0.2
+  densify_from_iter: 500
+  densify_until_iter: 5000
+  densify_every: 100
+  reset_opacity_every: 3000
+  densify_grad_threshold: 0.0002
+  eval_every: 0
+  batch_size: 1
+  random_seed: 0
+
+output:
+  work_dir: outputs/gsplat_run/mouth_video_20views

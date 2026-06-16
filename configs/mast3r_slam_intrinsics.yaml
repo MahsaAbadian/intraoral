@@ -1,0 +1,19 @@
+# Optional camera calibration for MASt3R-SLAM (point `calib:` in
+# configs/mast3r_slam_mouth.yaml at this file to enable).
+#
+# Uncalibrated mode works fine (generic central camera model), but if you know
+# the scope's intrinsics, calibrated mode switches MASt3R-SLAM from ray-space to
+# pixel-reprojection residuals — its highest-accuracy configuration.
+#
+# Values below are PLACEHOLDERS for the 478x850 mouth.mp4 — replace with real
+# calibration before use (e.g. from a checkerboard calibration of the scope,
+# or the focal_px MASt3R/CUT3R estimated for these frames as a starting point).
+
+width: 478
+height: 850
+
+# Without distortion (fx, fy, cx, cy)
+calibration: [420.0, 420.0, 239.0, 425.0]
+
+# With distortion (fx, fy, cx, cy, k1, k2, p1, p2, k3)
+# calibration: [420.0, 420.0, 239.0, 425.0, 0.0, 0.0, 0.0, 0.0, 0.0]

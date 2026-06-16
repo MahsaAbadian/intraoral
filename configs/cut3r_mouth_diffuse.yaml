@@ -1,0 +1,25 @@
+# Highlight-removed (diffuse) frames variant — see UNREFLECT_WORKFLOW.md.
+# Feeds the specular-free frames to CUT3R instead of the raw video.
+input_path: data/mouth_images_diffuse
+output_dir: outputs/cut3r_mouth_diffuse
+
+model_path: third_party/cut3r/src/cut3r_512_dpt_4_64.pth
+
+device: auto
+image_size: 512
+
+# input_path is a folder here, so frame_stride / max_frames are ignored.
+frame_stride: 1
+max_frames: 0
+
+online: false
+
+use_pose: true
+min_conf_thr: 1.5
+save_per_view: false
+
+outlier_removal: true
+sor_nb_neighbors: 20
+sor_std_ratio: 2.0
+ror_radius_m: 0.0
+ror_min_neighbors: 8

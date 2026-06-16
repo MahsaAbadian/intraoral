@@ -32,7 +32,7 @@ def _run(
     depth_trunc_m: float | None,
     voxel_length: float | None,
     sdf_trunc: float | None,
-    invert_depth: bool,
+    invert_depth: bool | None,
 ) -> None:
     try:
         run_multiview_pipeline(
@@ -58,7 +58,7 @@ def main(
     depth_trunc_m: Annotated[float | None, typer.Option("--depth-trunc-m", help="TSDF truncation distance. Default: auto.")] = None,
     voxel_length: Annotated[float | None, typer.Option("--voxel-length", help="TSDF voxel size in meters. Default: auto.")] = None,
     sdf_trunc: Annotated[float | None, typer.Option("--sdf-trunc", help="TSDF SDF truncation. Default: auto.")] = None,
-    invert_depth: Annotated[bool, typer.Option("--invert-depth/--no-invert-depth", help="Treat model output as disparity (1/depth). Default: True (DA3-LARGE-1.1 output is disparity-like for close-ups).")] = True,
+    invert_depth: Annotated[bool | None, typer.Option("--invert-depth/--no-invert-depth", help="Treat model output as disparity (1/depth). Default: read from YAML reconstruction.invert_depth.")] = None,
 ) -> None:
     if ctx.invoked_subcommand is None:
         _run(config, max_views, depth_scale, depth_trunc_m, voxel_length, sdf_trunc, invert_depth)
@@ -72,7 +72,7 @@ def run_command(
     depth_trunc_m: Annotated[float | None, typer.Option("--depth-trunc-m")] = None,
     voxel_length: Annotated[float | None, typer.Option("--voxel-length")] = None,
     sdf_trunc: Annotated[float | None, typer.Option("--sdf-trunc")] = None,
-    invert_depth: Annotated[bool, typer.Option("--invert-depth/--no-invert-depth")] = True,
+    invert_depth: Annotated[bool | None, typer.Option("--invert-depth/--no-invert-depth")] = None,
 ) -> None:
     _run(config, max_views, depth_scale, depth_trunc_m, voxel_length, sdf_trunc, invert_depth)
 

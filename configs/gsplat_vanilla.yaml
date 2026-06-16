@@ -1,0 +1,44 @@
+# Stage 1 baseline: vanilla 3DGS on a held-out Teeth3DS render.
+#
+# Inputs are .npz files written by scripts/render_held_out_trajectory.py
+# (which itself uses tools/render_synthetic_dataset.py's renderer with
+# the smooth `generate_intraoral_trajectory` helper).
+#
+# Init is random points in the camera-origin bbox. Poses come from the
+# renderer (ground truth). This isolates "what 3DGS can do with perfect
+# input" and gives us the quality bar for Stage 2 to beat.
+#
+# Runs on CUDA; ~7000 iters fits in ~3-4 min on a single A10/A100.
+input:
+  mode: synthetic_render_dir
+  path: data/gsplat_eval/sample_patient
+  # Blank patient_id/jaw -> pick the lexicographically first one in the dir.
+  patient_id: ""
+  jaw: ""
+  pose_source: gt
+  max_views: 80
+  holdout_fraction: 0.1
+  holdout_seed: 0
+
+init:
+  strategy: random_in_bbox
+  num_points: 50000
+  init_scale_k: 1.0
+  init_opacity: 0.1
+
+trainer:
+  iters: 7000
+  sh_degree: 0          # DC color only; bump to 3 if you have iters to spare
+  sh_degree_interval: 1000
+  ssim_lambda: 0.2
+  densify_from_iter: 500
+  densify_until_iter: 5000
+  densify_every: 100
+  reset_opacity_every: 3000
+  densify_grad_threshold: 0.0002
+  eval_every: 1000
+  batch_size: 1
+  random_seed: 0
+
+output:
+  work_dir: outputs/gsplat_run/stage1_vanilla
